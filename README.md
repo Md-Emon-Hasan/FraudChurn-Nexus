@@ -316,6 +316,7 @@ We strictly enforce code standards:
 **WhatsApp:** [+8801834363533](https://wa.me/8801834363533)  
 **GitHub:** [Md-Emon-Hasan](https://github.com/Md-Emon-Hasan)  
 **LinkedIn:** [Md Emon Hasan](https://www.linkedin.com/in/md-emon-hasan-695483237/)  
+**Hugging Face:** [emonHasan01](https://huggingface.co/emonHasan01)
 
 ---
 
