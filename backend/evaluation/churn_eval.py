@@ -34,12 +34,17 @@ THRESHOLD_GRID = np.round(np.arange(0.05, 0.96, 0.05), 2)
 
 #: Validation metric the winning configuration is chosen by.
 #:
-#: PR-AUC rather than F1: it is threshold-free, so the choice of model family
-#: does not hinge on where one arbitrary cut-off happens to fall, and it is the
-#: metric suited to an imbalanced positive class. A configuration that cannot
-#: produce probabilities — hard voting — is measured and reported but is not
-#: eligible to win, because the endpoint has to return a confidence.
-SELECTION_METRIC = "val_pr_auc"
+#: F1 at each configuration's own best threshold, matching
+#: ``backend/evaluation/fraud_eval.py``: the endpoint returns a hard verdict
+#: that routes a customer into a retention campaign, so what matters is how
+#: good that verdict is once the cut-off has been placed, not how the model
+#: scores at an arbitrary default. The threshold is tuned per configuration on
+#: the same validation fold, so the comparison stays fair across families.
+#:
+#: A configuration that cannot produce probabilities — hard voting — is
+#: measured and reported but cannot win, because it can neither be threshold
+#: tuned nor return the confidence the endpoint promises.
+SELECTION_METRIC = "val_f1_at_best_threshold"
 
 #: The trivial heuristic the model has to beat. Month-to-month contracts are
 #: the single best-known churn signal in this dataset.

@@ -1,5 +1,8 @@
 # Evaluation Report
 
+Generated `2026-12-28 11:44:24 UTC` · seed `59` · Python 3.11.9 ·
+scikit-learn 1.2.2 · pandas 2.0.3 · NumPy 1.24.3
+
 Reproduce with:
 
 ```bash
@@ -44,22 +47,22 @@ turn an alias into a second, different number.
 
 | Model | Accuracy<br/>(= micro-F1) | Precision | Recall<br/>(= TPR) | F1 | Macro-F1 | PR-AUC<br/>(= AP) | ROC-AUC | MCC | Brier ↓ | ECE ↓ |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **One-hot + Logistic Regression** | 0.951 | 0.916 | 0.525 | 0.667 | 0.820 | 0.620 | 0.771 | 0.672 | 0.046 | 0.013 |
+| **One-hot + Logistic Regression** | 0.952 | 0.903 | 0.545 | 0.679 | 0.827 | 0.610 | 0.772 | 0.680 | 0.045 | 0.008 |
 | Majority class *(baseline)* | 0.906 | 0.000 | 0.000 | 0.000 | 0.475 | 0.094 | 0.500 | 0.000 | 0.094 | 0.094 |
 | Stratified random *(baseline)* | 0.829 | 0.082 | 0.081 | 0.082 | 0.494 | 0.093 | 0.494 | -0.013 | 0.171 | 0.171 |
 | Repeat-device rule *(baseline)* | 0.951 | 0.889 | 0.547 | 0.678 | 0.826 | 0.529 | 0.770 | 0.675 | 0.049 | 0.049 |
 
 Higher is better except for Brier and ECE, marked ↓.
 
-**Verdict:** on a single yes/no call the repeat-device rule is as good as the model (F1 0.678 vs 0.667). The model earns its place on ranking quality instead — PR-AUC 0.620 vs 0.529 — and on returning a calibrated probability (ECE 0.013) that a threshold rule cannot produce, which is what lets a review queue be ordered and the operating point moved.
+**Verdict:** the model beats the repeat-device rule on both the hard verdict (F1 0.679 vs 0.678) and on ranking quality (PR-AUC 0.610 vs 0.529).
 
 ### Improvement over baselines
 
 | Beaten baseline | F1 | PR-AUC | RECALL | PRECISION | MCC |
 |---|---|---|---|---|---|
-| vs Majority class | — | +562.3% | — | — | — |
-| vs Stratified random | +718.3% | +568.9% | +548.5% | +1014.9% | — |
-| vs Repeat-device rule | -1.5% | +17.2% | -4.1% | +3.0% | -0.5% |
+| vs Majority class | — | +551.5% | — | — | — |
+| vs Stratified random | +733.3% | +558.0% | +572.9% | +999.3% | — |
+| vs Repeat-device rule | +0.3% | +15.3% | -0.5% | +1.6% | +0.6% |
 
 A dash means the baseline scored at or below 0.01 on that metric, where a
 percentage improvement stops being meaningful.
@@ -68,21 +71,21 @@ percentage improvement stops being meaningful.
 
 | | Predicted negative | Predicted positive |
 |---|---|---|
-| **Actual negative** | 27,257 | 136 |
-| **Actual positive** | 1,345 | 1,485 |
+| **Actual negative** | 27,228 | 165 |
+| **Actual positive** | 1,289 | 1,541 |
 
 ### Hyper-parameter sweep
 
-Selected on the validation fold (20% of train), test fold untouched. Winning configuration: `C=0.01`, `class_weight=None`. 8 configurations were compared; the full grid is in `evaluation_results.json`.
+Selected on the validation fold (20% of train), test fold untouched. Configurations were ranked by `val_f1_at_best_threshold`. Winning configuration: `numeric_transform=log_standard`, `C=0.1`, `class_weight=None`. 12 configurations were compared; the full grid is in `evaluation_results.json`.
 
 #### Operating point
 
-The API decides at a threshold of **0.3**, chosen by maximising F1 on the validation fold. This run re-derived the same optimum, so the served constant still matches the evidence behind it. Against scikit-learn's implicit default:
+The API decides at a threshold of **0.2**, chosen by maximising F1 on the validation fold. This run re-derived the same optimum, so the served constant still matches the evidence behind it. Against scikit-learn's implicit default:
 
 | Threshold | Precision | Recall | F1 | Caught | False alarms |
 |---|---|---|---|---|---|
-| **0.3 (served)** | 0.916 | 0.525 | 0.667 | 1,485 | 136 |
-| 0.5 (library default) | 0.969 | 0.499 | 0.659 | 1,413 | 45 |
+| **0.2 (served)** | 0.903 | 0.545 | 0.679 | 1,541 | 165 |
+| 0.5 (library default) | 0.910 | 0.539 | 0.677 | 1,524 | 151 |
 
 #### Leakage diagnostic
 
@@ -90,8 +93,8 @@ Aggregates fitted on the full table (original recipe) — a transaction's own fu
 
 | Aggregation | PR-AUC | F1 | Recall |
 |---|---|---|---|
-| Training fold only *(reported above)* | 0.620 | 0.667 | 0.525 |
-| Whole table *(original recipe)* | 0.627 | 0.685 | 0.541 |
+| Training fold only *(reported above)* | 0.610 | 0.679 | 0.545 |
+| Whole table *(original recipe)* | 0.685 | 0.675 | 0.553 |
 
 The gap is the score the original pipeline bought itself by letting a transaction see its own future.
 
@@ -100,7 +103,7 @@ The gap is the score the original pipeline bought itself by letting a transactio
 
 | Endpoint | p50 | p95 | p99 | mean | throughput |
 |---|---|---|---|---|---|
-| POST /api/ecommerce/predict | 22.81 ms | 37.60 ms | 54.80 ms | 24.37 ms | 41 req/s |
+| POST /api/ecommerce/predict | 14.14 ms | 19.60 ms | 22.17 ms | 14.73 ms | 68 req/s |
 
 
 ---
@@ -155,7 +158,7 @@ percentage improvement stops being meaningful.
 
 ### Hyper-parameter sweep
 
-Selected on the validation fold (20% of train), test fold untouched. Configurations were ranked by `val_pr_auc`. Winning configuration: `kind=gradient_boosting`, `voting=None`, `smote=False`. 6 configurations were compared; the full grid is in `evaluation_results.json`.
+Selected on the validation fold (20% of train), test fold untouched. Configurations were ranked by `val_f1_at_best_threshold`. Winning configuration: `kind=gradient_boosting`, `voting=None`, `smote=False`. 6 configurations were compared; the full grid is in `evaluation_results.json`.
 
 #### Operating point
 
@@ -184,7 +187,15 @@ The five-member vote does not beat its own strongest member, and the two slowest
 
 | Endpoint | p50 | p95 | p99 | mean | throughput |
 |---|---|---|---|---|---|
-| POST /api/churn/predict | 11.71 ms | 18.11 ms | 47.66 ms | 13.11 ms | 76 req/s |
+| POST /api/churn/predict | 5.76 ms | 7.78 ms | 9.40 ms | 6.02 ms | 166 req/s |
 
 
 ---
+
+## Caveats
+
+- Both datasets are public benchmarks, not this deployment's own traffic; absolute numbers will move on real production data.
+- The fraud model's device and IP aggregates are fitted on the training fold, so a test transaction whose device never appeared in training is scored as a first sighting. That is the honest offline analogue of scoring a genuinely new device, and it is strictly harder than the original whole-table recipe.
+- Latency is measured in-process through backend.services on one machine, including the SQLite write but excluding the HTTP hop and any network time.
+- There is no temporal split: both datasets are scored by random stratified sampling, so the numbers do not capture drift over time.
+- Single train/test split rather than cross-validation; the test folds hold 30,223 (fraud) and 2,113 (churn) rows, large enough that the headline metrics are stable, but no confidence intervals are reported.

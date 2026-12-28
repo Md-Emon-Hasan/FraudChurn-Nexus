@@ -57,6 +57,7 @@ frontend/.npm
 frontend/.eslintcache
 
 # ── IDE & OS ──────────────────────────────────────────────────────────────────
+.claude/
 .idea/
 .vscode/
 *.swp

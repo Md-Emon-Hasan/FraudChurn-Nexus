@@ -26,14 +26,12 @@ from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
+from sklearn.preprocessing import (FunctionTransformer, OneHotEncoder,
+                                   StandardScaler)
 
-from backend.features import (
-    ECOMMERCE_CATEGORICAL_INDICES,
-    ECOMMERCE_FEATURE_ORDER,
-    ECOMMERCE_TARGET,
-    TIME_TO_PURCHASE_BINS,
-)
+from backend.features import (ECOMMERCE_CATEGORICAL_INDICES,
+                              ECOMMERCE_FEATURE_ORDER, ECOMMERCE_TARGET,
+                              TIME_TO_PURCHASE_BINS)
 
 UNKNOWN_COUNTRY = "Unknown Country"
 

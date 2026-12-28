@@ -205,7 +205,8 @@ def evaluate(fraud_path, ip_path, seed=59, test_size=0.20, run_diagnostics=True,
     x_test, y_test = _xy(test)
 
     model = build_pipeline(
-        C=selected["C"], class_weight=selected["class_weight"], random_state=seed
+        C=selected["C"], class_weight=selected["class_weight"], random_state=seed,
+        numeric_transform=selected["numeric_transform"],
     )
     model.fit(x_train, y_train)
     prob = model.predict_proba(x_test)[:, 1]
@@ -218,6 +219,7 @@ def evaluate(fraud_path, ip_path, seed=59, test_size=0.20, run_diagnostics=True,
     model_block = {
         "name": "One-hot + Logistic Regression",
         "config": {
+            "numeric_transform": selected["numeric_transform"],
             "C": selected["C"],
             "class_weight": selected["class_weight"],
             "threshold": served,

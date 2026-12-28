@@ -40,6 +40,75 @@ def test_build_classifier_honours_the_voting_mode():
     assert build_classifier(voting="hard").voting == "hard"
 
 
+# ── Fraud numeric preprocessing ───────────────────────────────────────────────
+def test_numeric_transform_passthrough_is_the_unscaled_pipeline():
+    from backend.ml.train_ecommerce import build_numeric_transformer
+
+    assert build_numeric_transformer("passthrough") == "passthrough"
+
+
+def test_numeric_transform_standard_scales():
+    from sklearn.preprocessing import StandardScaler
+
+    from backend.ml.train_ecommerce import build_numeric_transformer
+
+    assert isinstance(build_numeric_transformer("standard"), StandardScaler)
+
+
+def test_numeric_transform_log_standard_compresses_then_scales():
+    """The served default: log1p first, so the spend-velocity tail cannot
+    dominate an L2 penalty applied uniformly across coefficients."""
+    from backend.ml.train_ecommerce import build_numeric_transformer
+
+    steps = [name for name, _ in build_numeric_transformer("log_standard").steps]
+    assert steps == ["log", "scale"]
+
+
+def test_numeric_transform_rejects_an_unknown_kind():
+    from backend.ml.train_ecommerce import build_numeric_transformer
+
+    with pytest.raises(ValueError, match="Unknown numeric transform"):
+        build_numeric_transformer("minmax")
+
+
+def test_scaled_pipeline_gives_the_device_feature_real_weight():
+    """Regression for the defect the evaluation surfaced.
+
+    Unscaled, an L2 penalty flattened the coefficient on n_device_occur — the
+    feature most correlated with fraud — to roughly zero with the wrong sign,
+    while age dominated. After scaling, a device seen many times must raise
+    the fraud probability.
+    """
+    import numpy as np
+    import pandas as pd
+
+    from backend.features import ECOMMERCE_FEATURE_ORDER
+    from backend.ml.train_ecommerce import build_pipeline
+
+    rng = np.random.default_rng(0)
+    n = 400
+    repeat = rng.integers(0, 2, size=n)
+    frame = pd.DataFrame({
+        "source": ["SEO"] * n, "browser": ["Chrome"] * n, "sex": ["M"] * n,
+        "age": rng.integers(18, 60, size=n),
+        "country_name": ["United States"] * n,
+        # Fraud is driven entirely by device reuse here.
+        "n_device_occur": np.where(repeat, rng.integers(5, 15, size=n), 1),
+        "signup_month": 1, "signup_day": 1, "signup_day_name": ["Monday"] * n,
+        "purchase_month": 2, "purchase_day": 2, "purchase_day_name": ["Friday"] * n,
+        "purchase_over_time": rng.uniform(900, 25000, size=n),
+    })[ECOMMERCE_FEATURE_ORDER]
+
+    model = build_pipeline(numeric_transform="log_standard").fit(frame, repeat)
+
+    low = frame.iloc[[0]].copy()
+    low["n_device_occur"] = 1
+    high = low.copy()
+    high["n_device_occur"] = 12
+
+    assert model.predict_proba(high)[0, 1] > model.predict_proba(low)[0, 1]
+
+
 def test_served_model_kind_exposes_probabilities():
     """A hard-voting ensemble cannot, which is why it is not what we serve."""
     assert hasattr(build_model(), "predict_proba")

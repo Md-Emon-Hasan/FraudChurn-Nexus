@@ -47,13 +47,16 @@ TIME_TO_PURCHASE_BINS = 10
 
 #: Probability above which a transaction is called fraudulent.
 #:
-#: Not the scikit-learn default of 0.5. This value was selected by maximising F1
-#: on a validation fold carved out of the training data — the test fold played
-#: no part in choosing it — and it trades precision 0.969 -> 0.916 for recall
-#: 0.499 -> 0.525. ``backend/evaluation/fraud_eval.py`` re-derives the optimum
-#: on every run and records whether it still agrees with this constant, so the
-#: served cut-off cannot silently drift away from the evidence behind it.
-FRAUD_DECISION_THRESHOLD = 0.3
+#: Not the scikit-learn default of 0.5. This value was selected by maximising
+#: F1 on a validation fold carved out of the training data — the test fold
+#: played no part in choosing it — and it buys recall at the cost of some
+#: precision, which is the right trade when a flagged order goes to a human
+#: reviewer rather than straight to a refusal.
+#:
+#: ``backend/evaluation/fraud_eval.py`` re-derives the optimum on every run and
+#: records whether it still agrees with this constant, so the served cut-off
+#: cannot silently drift away from the evidence behind it.
+FRAUD_DECISION_THRESHOLD = 0.2
 
 #: Target column of the fraud dataset.
 ECOMMERCE_TARGET = "class"
