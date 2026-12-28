@@ -11,7 +11,10 @@ const EcommerceForm = () => {
     const [formData, setFormData] = useState({
         source: '', browser: '', sex: '', age: 30, country_name: '',
         n_device_occur: 1, signup_month: 1, signup_day: 1, signup_day_name: '',
-        purchase_month: 1, purchase_day: 1, purchase_day_name: '', purchase_over_time: 0.0
+        // 6667 is the median of this feature in the training data. The old
+        // default of 0.0 sat far below the observed minimum of 900, so every
+        // untouched form submitted an out-of-distribution value.
+        purchase_month: 1, purchase_day: 1, purchase_day_name: '', purchase_over_time: 6667
     });
 
     useEffect(() => {
@@ -197,7 +200,7 @@ const EcommerceForm = () => {
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
                                 {renderSelect('Traffic Source', 'source', dropdowns.sources, 'How the user arrived at the site')}
                                 {renderField('Device Occurrences', 'n_device_occur', 'number', 'Number of times this device was used', { min: 1 })}
-                                {renderField('Purchase Time Delay (Seconds)', 'purchase_over_time', 'number', 'Time elapsed between signup and purchase', { step: '0.01' })}
+                                {renderField('IP Spend Velocity', 'purchase_over_time', 'number', 'Total spend from this IP scaled by signup-to-purchase speed (typical range 900 - 25,000)', { step: '0.01', min: 0 })}
                             </div>
                         </div>
                     </div>

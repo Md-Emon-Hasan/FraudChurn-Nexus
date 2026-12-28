@@ -35,9 +35,17 @@ def init_db() -> None:
                 id            INTEGER PRIMARY KEY AUTOINCREMENT,
                 timestamp     TEXT    NOT NULL,
                 request_data  TEXT    NOT NULL,
-                predict_churn INTEGER NOT NULL
+                predict_churn INTEGER NOT NULL,
+                churn_prob    REAL
             )
         """)
+        # Databases created before the churn model gained a confidence score
+        # predate the churn_prob column, so add it in place rather than
+        # requiring the log to be thrown away.
+        existing = {row[1] for row in cursor.execute("PRAGMA table_info(churn_predictions)")}
+        if "churn_prob" not in existing:
+            cursor.execute("ALTER TABLE churn_predictions ADD COLUMN churn_prob REAL")
+            logger.info("Migrated churn_predictions: added churn_prob column.")
         conn.commit()
         logger.info("Database initialized successfully.")
     finally:
@@ -60,16 +68,16 @@ def log_ecommerce_prediction(request_data: dict, prediction: int, fraud_prob: fl
         conn.close()
 
 
-def log_churn_prediction(request_data: dict, predict_churn: int) -> None:
+def log_churn_prediction(request_data: dict, predict_churn: int, churn_prob: float = None) -> None:
     """Persists a telecom churn prediction to the database."""
     conn = get_connection()
     try:
         conn.execute(
             """
-            INSERT INTO churn_predictions (timestamp, request_data, predict_churn)
-            VALUES (?, ?, ?)
+            INSERT INTO churn_predictions (timestamp, request_data, predict_churn, churn_prob)
+            VALUES (?, ?, ?, ?)
             """,
-            (datetime.utcnow().isoformat(), json.dumps(request_data), predict_churn),
+            (datetime.utcnow().isoformat(), json.dumps(request_data), predict_churn, churn_prob),
         )
         conn.commit()
     finally:

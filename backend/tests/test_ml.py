@@ -75,10 +75,16 @@ def test_ecommerce_transform_ip(mock_ecommerce_ip_data):
         assert transform_ip(1000, mock_ecommerce_ip_data) == 'Unknown Country'
 
 def test_ecommerce_preprocess(mock_ecommerce_fraud_data, mock_ecommerce_ip_data):
+    from backend.features import ECOMMERCE_FEATURE_ORDER, ECOMMERCE_TARGET
+
     data = preprocess_eco(mock_ecommerce_fraud_data, mock_ecommerce_ip_data)
     assert 'class' in data.columns
     assert 'country_name' in data.columns
     assert 'ip_address' not in data.columns
+    # The frame handed to the estimator is exactly the served feature contract,
+    # including purchase_over_time, which the old script never built.
+    assert list(data.columns) == ECOMMERCE_FEATURE_ORDER + [ECOMMERCE_TARGET]
+    assert 'purchase_over_time' in data.columns
     # 2 rows should remain because of valid dates causing no NaNs, the 3rd row with invalid date drops because of NaNs
     assert len(data) == 2
 
@@ -86,8 +92,9 @@ def test_ecommerce_train_model(mock_ecommerce_fraud_data, mock_ecommerce_ip_data
     # Add enough rows to have both classes after dropna
     more_fraud = mock_ecommerce_fraud_data.copy()
     more_fraud['class'] = [0, 1, 1]
-    more_fraud = pd.concat([more_fraud, more_fraud, more_fraud])
-    
+    more_fraud = pd.concat([more_fraud] * 4, ignore_index=True)
+    more_fraud['user_id'] = range(len(more_fraud))
+
     with patch('backend.ml.train_ecommerce.load_data', return_value=(more_fraud, mock_ecommerce_ip_data)):
         model_path = tmp_path / "model.pkl"
         data_path = tmp_path / "data.pkl"
@@ -102,9 +109,12 @@ def test_churn_load_data(mock_churn_data):
         assert len(d) == 5
 
 def test_churn_preprocess(mock_churn_data):
+    from backend.features import CHURN_FEATURE_ORDER
+
     data = preprocess_churn(mock_churn_data)
     assert 'Churn' in data.columns
     assert 'customerID' not in data.columns
+    assert [c for c in data.columns if c != 'Churn'] == CHURN_FEATURE_ORDER
 
 def test_churn_train_model_success(mock_churn_data, tmp_path):
     # We need enough data for SMOTE, k_neighbors is min(5, len(X_train)-1), 

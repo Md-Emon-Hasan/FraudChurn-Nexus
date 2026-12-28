@@ -391,6 +391,32 @@ const ChurnForm = () => {
                                     {result.predict_churn === 1 ? '⚠️ High Risk of Churn' : '✅ Likely to Retain'}
                                 </div>
 
+                                {result.churn_prob !== null && result.churn_prob !== undefined && (
+                                    <div style={{
+                                        display: 'flex', gap: '32px', justifyContent: 'center',
+                                        padding: '18px 28px', borderRadius: '16px',
+                                        background: 'rgba(255, 255, 255, 0.6)',
+                                        border: '1px solid rgba(148, 163, 184, 0.25)',
+                                    }}>
+                                        <div style={{ textAlign: 'center' }}>
+                                            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                                Churn Risk
+                                            </div>
+                                            <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#D97706' }}>
+                                                {result.churn_prob}%
+                                            </div>
+                                        </div>
+                                        <div style={{ textAlign: 'center' }}>
+                                            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                                Retention
+                                            </div>
+                                            <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#059669' }}>
+                                                {result.retain_prob}%
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
                                 <p style={{
                                     fontSize: '0.938rem', color: '#64748B', maxWidth: '400px', lineHeight: 1.6,
                                 }}>

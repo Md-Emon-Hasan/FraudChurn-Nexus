@@ -32,4 +32,14 @@ addopts = "--cov=backend --cov-report=term-missing"
 
 [tool.coverage.run]
 source = ["backend"]
-omit = ["*/tests/*", "*/__init__.py"]
+omit = [
+    "*/tests/*",
+    "*/__init__.py",
+    # Offline evaluation orchestration: these drive full training runs over the
+    # real datasets and are exercised by running `python -m backend.evaluation.cli`,
+    # not by the unit suite. The logic they lean on — metrics, baselines, the
+    # latency harness and the report renderer — stays covered.
+    "backend/evaluation/cli.py",
+    "backend/evaluation/fraud_eval.py",
+    "backend/evaluation/churn_eval.py",
+]

@@ -48,8 +48,11 @@ def mock_ecommerce_model():
 
 @pytest.fixture
 def mock_churn_classifier():
+    """A soft-voting style classifier: the service reads the label off the
+    probabilities, so the mock has to supply a real probability vector."""
     classifier = MagicMock()
     classifier.predict.return_value = np.array([0])
+    classifier.predict_proba.return_value = np.array([[0.85, 0.15]])
     return classifier
 
 

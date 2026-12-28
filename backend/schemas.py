@@ -1,6 +1,8 @@
 """
 Pydantic request/response schemas for all ML endpoints.
 """
+from typing import Optional
+
 from pydantic import BaseModel, Field
 
 
@@ -18,7 +20,17 @@ class EcommerceFraudRequest(BaseModel):
     purchase_month: int = Field(..., ge=1, le=12, description="Month of purchase (1-12)")
     purchase_day: int = Field(..., ge=1, le=31, description="Day of purchase (1-31)")
     purchase_day_name: str = Field(..., description="Day name of purchase (e.g., Friday)")
-    purchase_over_time: float = Field(..., ge=0, description="Seconds elapsed between signup and purchase")
+    purchase_over_time: float = Field(
+        ...,
+        ge=0,
+        description=(
+            "Spend velocity for the originating IP: 1000 x (total purchase value "
+            "from this IP) / (signup-to-purchase latency decile + 1). This is NOT "
+            "a duration in seconds. Training values run from 900 to ~1.2M, with a "
+            "median near 6,700; a value outside that range is out of distribution "
+            "and the prediction should not be trusted."
+        ),
+    )
 
 
 class EcommerceFraudResponse(BaseModel):
@@ -48,3 +60,11 @@ class TelecomChurnRequest(BaseModel):
 
 class TelecomChurnResponse(BaseModel):
     predict_churn: int = Field(..., description="0 = Retained, 1 = Will Churn")
+    churn_prob: Optional[float] = Field(
+        None,
+        description="Probability the customer churns (%). Null if the loaded "
+                    "ensemble uses hard voting and cannot report a confidence.",
+    )
+    retain_prob: Optional[float] = Field(
+        None, description="Probability the customer is retained (%)."
+    )

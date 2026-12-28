@@ -67,7 +67,7 @@ class TestEcommerceService:
 
     def test_predict_ecommerce_fraud_exception(self):
         mock_model = MagicMock()
-        mock_model.predict.side_effect = Exception("Model failed")
+        mock_model.predict_proba.side_effect = Exception("Model failed")
         with patch("backend.model_loader.ecommerce_model", mock_model):
             from backend.services import predict_ecommerce_fraud
             with pytest.raises(HTTPException) as exc_info:
@@ -76,7 +76,7 @@ class TestEcommerceService:
 
     def test_predict_ecommerce_fraud_http_exception(self):
         mock_model = MagicMock()
-        mock_model.predict.side_effect = HTTPException(status_code=400, detail="Test")
+        mock_model.predict_proba.side_effect = HTTPException(status_code=400, detail="Test")
         with patch("backend.model_loader.ecommerce_model", mock_model):
             from backend.services import predict_ecommerce_fraud
             with pytest.raises(HTTPException) as exc_info:
@@ -88,6 +88,7 @@ class TestChurnService:
     def test_returns_churn_response(self):
         mock_classifier = MagicMock()
         mock_classifier.predict.return_value = np.array([1])
+        mock_classifier.predict_proba.return_value = np.array([[0.1, 0.9]])
 
         with patch("backend.model_loader.churn_classifier", mock_classifier), \
              patch("backend.database.log_churn_prediction"):
@@ -95,6 +96,8 @@ class TestChurnService:
             result = predict_telecom_churn(make_churn_request())
 
         assert result.predict_churn == 1
+        assert result.churn_prob == 90.0
+        assert result.retain_prob == 10.0
 
     def test_raises_503_when_classifier_none(self):
         with patch("backend.model_loader.churn_classifier", None):
@@ -105,7 +108,7 @@ class TestChurnService:
 
     def test_predict_telecom_churn_exception(self):
         mock_classifier = MagicMock()
-        mock_classifier.predict.side_effect = Exception("Model failed")
+        mock_classifier.predict_proba.side_effect = Exception("Model failed")
         with patch("backend.model_loader.churn_classifier", mock_classifier):
             from backend.services import predict_telecom_churn
             with pytest.raises(HTTPException) as exc_info:
@@ -114,7 +117,7 @@ class TestChurnService:
 
     def test_predict_telecom_churn_http_exception(self):
         mock_classifier = MagicMock()
-        mock_classifier.predict.side_effect = HTTPException(status_code=400, detail="Test")
+        mock_classifier.predict_proba.side_effect = HTTPException(status_code=400, detail="Test")
         with patch("backend.model_loader.churn_classifier", mock_classifier):
             from backend.services import predict_telecom_churn
             with pytest.raises(HTTPException) as exc_info:

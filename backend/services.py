@@ -7,6 +7,12 @@ from fastapi import HTTPException
 
 from backend import model_loader
 from backend.database import log_ecommerce_prediction, log_churn_prediction
+from backend.features import (
+    CHURN_DECISION_THRESHOLD,
+    CHURN_FEATURE_ORDER,
+    ECOMMERCE_FEATURE_ORDER,
+    FRAUD_DECISION_THRESHOLD,
+)
 from backend.logger import get_logger
 from backend.schemas import (
     EcommerceFraudRequest,
@@ -17,18 +23,10 @@ from backend.schemas import (
 
 logger = get_logger(__name__)
 
-ECOMMERCE_COLUMNS = [
-    "source", "browser", "sex", "age", "country_name",
-    "n_device_occur", "signup_month", "signup_day", "signup_day_name",
-    "purchase_month", "purchase_day", "purchase_day_name", "purchase_over_time",
-]
-
-CHURN_FEATURE_ORDER = [
-    "SeniorCitizen", "Dependents", "Contract_One_year", "Contract_MonthToMonth",
-    "Contract_Two_year", "tenure_bin_New", "tenure_bin_Mid", "tenure_bin_Long",
-    "InternetService_Fiber_optic", "OnlineSecurity", "TechSupport",
-    "PaymentMethod_Electronic_check", "PaperlessBilling", "MonthlyCharges", "TotalCharges",
-]
+# Both orders come from backend.features, which is also what training builds its
+# design matrix from. Restating them here is how the churn path previously ended
+# up feeding Contract_MonthToMonth into the Contract_One_year coefficient.
+ECOMMERCE_COLUMNS = ECOMMERCE_FEATURE_ORDER
 
 
 def predict_ecommerce_fraud(request: EcommerceFraudRequest) -> EcommerceFraudResponse:
@@ -43,8 +41,14 @@ def predict_ecommerce_fraud(request: EcommerceFraudRequest) -> EcommerceFraudRes
             request.purchase_month, request.purchase_day, request.purchase_day_name, request.purchase_over_time,
         ]], columns=ECOMMERCE_COLUMNS)
 
-        prediction = int(model_loader.ecommerce_model.predict(query)[0])
+        # One inference pass, not two: the verdict is read off the same
+        # probability vector the response reports. Calling predict() and then
+        # predict_proba() ran the whole pipeline twice per request.
+        #
+        # The cut-off is the validated FRAUD_DECISION_THRESHOLD rather than
+        # predict()'s implicit 0.5, which missed half of all fraud.
         proba = model_loader.ecommerce_model.predict_proba(query)[0]
+        prediction = int(proba[1] >= FRAUD_DECISION_THRESHOLD)
         fraud_prob = round(float(proba[1]) * 100, 1)
         legit_prob = round(float(proba[0]) * 100, 1)
 
@@ -68,12 +72,34 @@ def predict_telecom_churn(request: TelecomChurnRequest) -> TelecomChurnResponse:
     try:
         features = np.array([getattr(request, col) for col in CHURN_FEATURE_ORDER], dtype=float).reshape(1, -1)
 
-        prediction = int(model_loader.churn_classifier.predict(features)[0])
+        classifier = model_loader.churn_classifier
 
-        log_churn_prediction(request.model_dump(), prediction)
-        logger.info(f"Churn prediction: {prediction}")
+        # A soft-voting ensemble averages its members' probabilities and can
+        # report a confidence; a hard-voting one only has a majority vote. When
+        # probabilities are available the label is their argmax, so the whole
+        # ensemble runs once per request rather than once for predict() and
+        # again for predict_proba().
+        churn_prob = retain_prob = None
+        proba = None
+        if hasattr(classifier, "predict_proba"):
+            try:
+                proba = classifier.predict_proba(features)[0]
+            except (AttributeError, NotImplementedError, ValueError):
+                proba = None
 
-        return TelecomChurnResponse(predict_churn=prediction)
+        if proba is not None:
+            prediction = int(proba[1] >= CHURN_DECISION_THRESHOLD)
+            churn_prob = round(float(proba[1]) * 100, 1)
+            retain_prob = round(float(proba[0]) * 100, 1)
+        else:
+            prediction = int(classifier.predict(features)[0])
+
+        log_churn_prediction(request.model_dump(), prediction, churn_prob)
+        logger.info(f"Churn prediction: {prediction} | churn_prob={churn_prob}%")
+
+        return TelecomChurnResponse(
+            predict_churn=prediction, churn_prob=churn_prob, retain_prob=retain_prob
+        )
 
     except HTTPException:
         raise
